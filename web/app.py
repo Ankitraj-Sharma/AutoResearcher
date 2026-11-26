@@ -23,15 +23,16 @@ st.set_page_config(
 st.markdown("""
 <style>
     .main-header {
-        font-size: 2.2rem;
-        font-weight: 700;
+        font-size: 2.3rem;
+        font-weight: 800;
         color: #1E3A8A;
         margin-bottom: 0.2rem;
+        letter-spacing: -0.02em;
     }
     .sub-header {
         font-size: 1.05rem;
         color: #475569;
-        margin-bottom: 1.5rem;
+        margin-bottom: 1.4rem;
     }
     .metric-badge {
         display: inline-block;
@@ -45,12 +46,18 @@ st.markdown("""
         margin-right: 6px;
     }
     .stTabs [data-baseweb="tab-list"] {
-        gap: 12px;
+        gap: 8px;
     }
     .stTabs [data-baseweb="tab"] {
         height: 44px;
         font-weight: 600;
-        font-size: 0.95rem;
+        font-size: 0.92rem;
+    }
+    div[data-testid="stMetric"] {
+        background-color: #F8FAFC;
+        border: 1px solid #E2E8F0;
+        padding: 14px 18px;
+        border-radius: 10px;
     }
 </style>
 """, unsafe_allow_html=True)
@@ -75,7 +82,7 @@ with st.sidebar:
     if api_key_input.strip():
         st.success("API Key Active (Gemini LLM Mode)", icon="✅")
     else:
-        st.info("No API Key Provided: Operating in Algorithmic Fallback Mode (Full Pipeline Enabled)", icon="ℹ️")
+        st.info("No API Key: Intelligent Offline Synthesis Active", icon="ℹ️")
 
     model_choice = st.selectbox(
         "LLM Model",
@@ -112,16 +119,16 @@ with st.sidebar:
 # -----------------------------------------------------------------------------
 st.markdown('<div class="main-header">🧠 Autonomous Multimodal Research Agent</div>', unsafe_allow_html=True)
 st.markdown(
-    '<div class="sub-header">Transforms high-level research questions into publication-grade executive briefings with live web citations, automated chart visualizations, and one-click PDF downloads.</div>',
+    '<div class="sub-header">Transforms high-level research questions into publication-grade executive briefings with live web citations, automated chart visualizations, follow-up Q&A, and 1-click PDF & Word downloads.</div>',
     unsafe_allow_html=True
 )
 
 st.markdown("""
-<span class="metric-badge">Autonomous Query Planner</span>
+<span class="metric-badge">Autonomous Planner</span>
 <span class="metric-badge">Live Web Grounding</span>
-<span class="metric-badge">Multi-Source Verification</span>
-<span class="metric-badge">Quantitative Visual Analytics</span>
-<span class="metric-badge">ReportLab PDF Engine</span>
+<span class="metric-badge">Visual Analytics</span>
+<span class="metric-badge">Executive Q&A</span>
+<span class="metric-badge">PDF & Word Export</span>
 """, unsafe_allow_html=True)
 st.write("")
 
@@ -192,6 +199,7 @@ if start_btn and topic_query.strip():
 
         status_container.update(label="✅ Research briefing completed!", state="complete", expanded=False)
         st.session_state["latest_report"] = report
+        st.session_state["chat_history"] = []  # Reset chat history for new report
 
     except Exception as e:
         status_container.update(label=f"❌ Execution failed: {str(e)}", state="error")
@@ -204,13 +212,30 @@ if "latest_report" in st.session_state:
     report = st.session_state["latest_report"]
 
     st.divider()
+
+    # 1. Executive Top KPI Cards
+    if report.kpi_metrics:
+        st.markdown("### 📊 Executive Strategic KPIs")
+        kpi_cols = st.columns(len(report.kpi_metrics))
+        for idx, kpi in enumerate(report.kpi_metrics):
+            with kpi_cols[idx]:
+                st.metric(
+                    label=f"{kpi.icon} {kpi.label}",
+                    value=kpi.value,
+                    delta=kpi.delta
+                )
+        st.write("")
+
     st.subheader(f"📑 {report.title}")
     st.caption(f"Topic: **{report.topic}** | Generated at: `{report.generated_at}`")
 
-    tab_report, tab_charts, tab_matrix, tab_sources, tab_export = st.tabs([
+    tab_report, tab_chat, tab_charts, tab_matrix, tab_podcast, tab_social, tab_sources, tab_export = st.tabs([
         "📄 Executive Briefing",
+        "💬 Ask Follow-Up (Chat)",
         "📈 Visual Analytics",
         "📊 Comparative Matrix",
+        "🎙️ Audio Briefing",
+        "🧵 Social Briefing",
         "📚 Verified Sources",
         "💾 Export & Download"
     ])
@@ -227,6 +252,39 @@ if "latest_report" in st.session_state:
         for sec in report.sections:
             st.markdown(f"### {sec.heading}")
             st.markdown(sec.content)
+
+    with tab_chat:
+        st.markdown("### 💬 Chat with Your Research Dossier (Grounded Q&A)")
+        st.caption("Ask specific follow-up questions, request deeper clarifications, or query individual citations.")
+
+        if "chat_history" not in st.session_state:
+            st.session_state["chat_history"] = []
+
+        # Display previous chat messages
+        for msg in st.session_state["chat_history"]:
+            with st.chat_message(msg["role"]):
+                st.markdown(msg["content"])
+
+        # Chat input
+        user_question = st.chat_input("Ask a follow-up question about this research...")
+        if user_question:
+            st.session_state["chat_history"].append({"role": "user", "content": user_question})
+            with st.chat_message("user"):
+                st.markdown(user_question)
+
+            with st.chat_message("assistant"):
+                with st.spinner("Analyzing research context & citations..."):
+                    orchestrator = AutoResearcherOrchestrator(
+                        api_key=api_key_input.strip() or None,
+                        model=model_choice
+                    )
+                    answer = orchestrator.answer_followup(
+                        user_question,
+                        report,
+                        st.session_state["chat_history"]
+                    )
+                    st.markdown(answer)
+                    st.session_state["chat_history"].append({"role": "assistant", "content": answer})
 
     with tab_charts:
         st.markdown("### 📈 Quantitative Visual Analytics")
@@ -252,6 +310,22 @@ if "latest_report" in st.session_state:
         else:
             st.info("No comparative matrix table generated for this topic.")
 
+    with tab_podcast:
+        st.markdown("### 🎙️ NotebookLM-Style Audio Podcast Script")
+        st.caption("Conversational 2-host audio briefing ready for voiceover or read-along.")
+        if report.audio_briefing_script:
+            st.text_area("Audio Dialogue Script", report.audio_briefing_script, height=320)
+        else:
+            st.info("Audio script not generated.")
+
+    with tab_social:
+        st.markdown("### 🧵 Executive LinkedIn / X Social Thread")
+        st.caption("1-Click formatted summary post for social media and executive newsletters.")
+        if report.executive_thread:
+            st.code(report.executive_thread, language="markdown")
+        else:
+            st.info("Social thread not generated.")
+
     with tab_sources:
         st.markdown(f"### 📚 Verified Sources & Citations ({len(report.sources)})")
         for src in report.sources:
@@ -265,29 +339,46 @@ if "latest_report" in st.session_state:
 
     with tab_export:
         st.markdown("### 💾 Download & Export Deliverables")
-        c_pdf, c_md = st.columns(2)
+        c_pdf, c_docx, c_md = st.columns(3)
 
         with c_pdf:
             if report.pdf_path and os.path.exists(report.pdf_path):
                 with open(report.pdf_path, "rb") as f:
                     pdf_bytes = f.read()
                 st.download_button(
-                    label="📥 Download Executive Briefing (PDF)",
+                    label="📥 Executive PDF (.pdf)",
                     data=pdf_bytes,
                     file_name=os.path.basename(report.pdf_path),
                     mime="application/pdf",
                     type="primary",
                     use_container_width=True
                 )
-                st.caption(f"Saved locally at: `{report.pdf_path}`")
+                st.caption("Publication-grade ReportLab PDF")
             else:
-                st.warning("PDF not available for download.")
+                st.warning("PDF not available.")
+
+        with c_docx:
+            if report.docx_path and os.path.exists(report.docx_path):
+                with open(report.docx_path, "rb") as f:
+                    docx_bytes = f.read()
+                st.download_button(
+                    label="📄 Word Document (.docx)",
+                    data=docx_bytes,
+                    file_name=os.path.basename(report.docx_path),
+                    mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                    type="primary",
+                    use_container_width=True
+                )
+                st.caption("Formatted Microsoft Word file")
+            else:
+                st.warning("Word document not available.")
 
         with c_md:
             st.download_button(
-                label="📝 Download Markdown Report (.md)",
+                label="📝 Markdown Report (.md)",
                 data=report.markdown_content,
                 file_name=f"research_{report.topic[:20].strip().replace(' ', '_')}.md",
                 mime="text/markdown",
                 use_container_width=True
             )
+            st.caption("Raw GitHub Flavored Markdown")
