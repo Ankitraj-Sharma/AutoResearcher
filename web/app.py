@@ -213,21 +213,22 @@ if "latest_report" in st.session_state:
 
     st.divider()
 
-    # 1. Executive Top KPI Cards
-    if report.kpi_metrics:
+    # 1. Executive Top KPI Cards (safely accessed)
+    kpis = getattr(report, "kpi_metrics", [])
+    if kpis:
         st.markdown("### 📊 Executive Strategic KPIs")
-        kpi_cols = st.columns(len(report.kpi_metrics))
-        for idx, kpi in enumerate(report.kpi_metrics):
+        kpi_cols = st.columns(len(kpis))
+        for idx, kpi in enumerate(kpis):
             with kpi_cols[idx]:
                 st.metric(
-                    label=f"{kpi.icon} {kpi.label}",
-                    value=kpi.value,
-                    delta=kpi.delta
+                    label=f"{getattr(kpi, 'icon', '📊')} {getattr(kpi, 'label', 'Metric')}",
+                    value=getattr(kpi, "value", "N/A"),
+                    delta=getattr(kpi, "delta", None)
                 )
         st.write("")
 
-    st.subheader(f"📑 {report.title}")
-    st.caption(f"Topic: **{report.topic}** | Generated at: `{report.generated_at}`")
+    st.subheader(f"📑 {getattr(report, 'title', 'Executive Briefing')}")
+    st.caption(f"Topic: **{getattr(report, 'topic', '')}** | Generated at: `{getattr(report, 'generated_at', '')}`")
 
     tab_report, tab_chat, tab_charts, tab_matrix, tab_podcast, tab_social, tab_sources, tab_export = st.tabs([
         "📄 Executive Briefing",
@@ -242,16 +243,16 @@ if "latest_report" in st.session_state:
 
     with tab_report:
         st.markdown("### 📌 Executive Summary")
-        st.info(report.executive_summary)
+        st.info(getattr(report, "executive_summary", ""))
 
         st.markdown("### 💡 Strategic Key Takeaways")
-        for bullet in report.key_takeaways:
+        for bullet in getattr(report, "key_takeaways", []):
             st.markdown(f"- {bullet}")
 
         st.divider()
-        for sec in report.sections:
-            st.markdown(f"### {sec.heading}")
-            st.markdown(sec.content)
+        for sec in getattr(report, "sections", []):
+            st.markdown(f"### {getattr(sec, 'heading', 'Analysis')}")
+            st.markdown(getattr(sec, "content", ""))
 
     with tab_chat:
         st.markdown("### 💬 Chat with Your Research Dossier (Grounded Q&A)")
@@ -288,11 +289,13 @@ if "latest_report" in st.session_state:
 
     with tab_charts:
         st.markdown("### 📈 Quantitative Visual Analytics")
-        if report.charts:
-            for chart in report.charts:
-                st.markdown(f"#### {chart.title}")
-                if chart.filepath and os.path.exists(chart.filepath):
-                    st.image(chart.filepath, use_container_width=True)
+        charts = getattr(report, "charts", [])
+        if charts:
+            for chart in charts:
+                st.markdown(f"#### {getattr(chart, 'title', 'Chart')}")
+                filepath = getattr(chart, "filepath", None)
+                if filepath and os.path.exists(filepath):
+                    st.image(filepath, use_container_width=True)
                 else:
                     st.warning("Chart render file unavailable.")
         else:
@@ -300,9 +303,10 @@ if "latest_report" in st.session_state:
 
     with tab_matrix:
         st.markdown("### 📊 Comparative Analysis Matrix")
-        if report.comparative_table:
-            headers = report.comparative_table.get("headers", [])
-            rows = report.comparative_table.get("rows", [])
+        comparative_table = getattr(report, "comparative_table", None)
+        if comparative_table:
+            headers = comparative_table.get("headers", [])
+            rows = comparative_table.get("rows", [])
             if headers and rows:
                 import pandas as pd
                 df = pd.DataFrame(rows, columns=headers)
@@ -313,42 +317,50 @@ if "latest_report" in st.session_state:
     with tab_podcast:
         st.markdown("### 🎙️ NotebookLM-Style Audio Podcast Script")
         st.caption("Conversational 2-host audio briefing ready for voiceover or read-along.")
-        if report.audio_briefing_script:
-            st.text_area("Audio Dialogue Script", report.audio_briefing_script, height=320)
+        podcast_script = getattr(report, "audio_briefing_script", "")
+        if podcast_script:
+            st.text_area("Audio Dialogue Script", podcast_script, height=320)
         else:
             st.info("Audio script not generated.")
 
     with tab_social:
         st.markdown("### 🧵 Executive LinkedIn / X Social Thread")
         st.caption("1-Click formatted summary post for social media and executive newsletters.")
-        if report.executive_thread:
-            st.code(report.executive_thread, language="markdown")
+        social_thread = getattr(report, "executive_thread", "")
+        if social_thread:
+            st.code(social_thread, language="markdown")
         else:
             st.info("Social thread not generated.")
 
     with tab_sources:
-        st.markdown(f"### 📚 Verified Sources & Citations ({len(report.sources)})")
-        for src in report.sources:
-            with st.expander(f"[{src.index}] {src.title}"):
-                st.markdown(f"**URL:** [{src.url}]({src.url})")
-                st.markdown(f"**Type:** `{src.source_type.upper()}`")
-                st.markdown(f"**Snippet Preview:** *{src.snippet}*")
-                if src.content:
+        sources = getattr(report, "sources", [])
+        st.markdown(f"### 📚 Verified Sources & Citations ({len(sources)})")
+        for src in sources:
+            with st.expander(f"[{getattr(src, 'index', 1)}] {getattr(src, 'title', 'Source')}"):
+                st.markdown(f"**URL:** [{getattr(src, 'url', '')}]({getattr(src, 'url', '')})")
+                st.markdown(f"**Type:** `{getattr(src, 'source_type', 'web').upper()}`")
+                st.markdown(f"**Snippet Preview:** *{getattr(src, 'snippet', '')}*")
+                content = getattr(src, "content", "")
+                if content:
                     st.caption("Scraped Content Preview:")
-                    st.text(src.content[:600] + ("..." if len(src.content) > 600 else ""))
+                    st.text(content[:600] + ("..." if len(content) > 600 else ""))
 
     with tab_export:
         st.markdown("### 💾 Download & Export Deliverables")
         c_pdf, c_docx, c_md = st.columns(3)
 
+        pdf_path = getattr(report, "pdf_path", None)
+        docx_path = getattr(report, "docx_path", None)
+        md_content = getattr(report, "markdown_content", "")
+
         with c_pdf:
-            if report.pdf_path and os.path.exists(report.pdf_path):
-                with open(report.pdf_path, "rb") as f:
+            if pdf_path and os.path.exists(pdf_path):
+                with open(pdf_path, "rb") as f:
                     pdf_bytes = f.read()
                 st.download_button(
                     label="📥 Executive PDF (.pdf)",
                     data=pdf_bytes,
-                    file_name=os.path.basename(report.pdf_path),
+                    file_name=os.path.basename(pdf_path),
                     mime="application/pdf",
                     type="primary",
                     use_container_width=True
@@ -358,13 +370,13 @@ if "latest_report" in st.session_state:
                 st.warning("PDF not available.")
 
         with c_docx:
-            if report.docx_path and os.path.exists(report.docx_path):
-                with open(report.docx_path, "rb") as f:
+            if docx_path and os.path.exists(docx_path):
+                with open(docx_path, "rb") as f:
                     docx_bytes = f.read()
                 st.download_button(
                     label="📄 Word Document (.docx)",
                     data=docx_bytes,
-                    file_name=os.path.basename(report.docx_path),
+                    file_name=os.path.basename(docx_path),
                     mime="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
                     type="primary",
                     use_container_width=True
@@ -376,8 +388,8 @@ if "latest_report" in st.session_state:
         with c_md:
             st.download_button(
                 label="📝 Markdown Report (.md)",
-                data=report.markdown_content,
-                file_name=f"research_{report.topic[:20].strip().replace(' ', '_')}.md",
+                data=md_content,
+                file_name=f"research_{getattr(report, 'topic', 'report')[:20].strip().replace(' ', '_')}.md",
                 mime="text/markdown",
                 use_container_width=True
             )
