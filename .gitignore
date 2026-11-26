@@ -12,8 +12,9 @@ venv/
 .venv/
 env/
 
-# Streamlit config / cache
-.streamlit/
+# Streamlit cache (allow config.toml)
+.streamlit/*
+!.streamlit/config.toml
 
 # Generated runtime outputs (keep directory structure if needed)
 outputs/*.pdf
