@@ -1,0 +1,26 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Environment variables
+.env
+.env.local
+
+# Virtual environments
+venv/
+.venv/
+env/
+
+# Streamlit config / cache
+.streamlit/
+
+# Generated runtime outputs (keep directory structure if needed)
+outputs/*.pdf
+outputs/*.md
+outputs/assets/*.png
+outputs/solid-state*
+
+# OS specific files
+.DS_Store
+Thumbs.db
