@@ -22,6 +22,7 @@ from app.tools.scraper import ContentScraper
 from app.tools.pdf_tool import PDFExtractorTool
 from app.tools.chart_generator import VisualAnalyticsGenerator
 from app.reporter.pdf_exporter import PDFReportExporter
+from app.reporter.docx_exporter import DOCXReportExporter
 
 logger = logging.getLogger(__name__)
 
@@ -44,6 +45,7 @@ class AutoResearcherOrchestrator:
         self.chart_gen = VisualAnalyticsGenerator()
         self.synthesizer = ResearchSynthesizer(api_key=self.api_key, model=self.model)
         self.pdf_exporter = PDFReportExporter()
+        self.docx_exporter = DOCXReportExporter()
 
     def run(
         self,
@@ -132,9 +134,9 @@ class AutoResearcherOrchestrator:
         update_progress("Scraping", "completed", "Evidence corpus compiled and sanitized.", 70)
 
         # -------------------------------------------------------------
-        # Step 5: Synthesis & Citation Grounding
+        # Step 5: Synthesis, Citation Grounding, Audio & Social Briefing
         # -------------------------------------------------------------
-        update_progress("Synthesis", "running", "Cross-referencing evidence and synthesizing briefing with citations...", 80)
+        update_progress("Synthesis", "running", "Synthesizing executive briefing, KPI metrics, and podcast script...", 80)
         report: ResearchReport = self.synthesizer.synthesize(topic, sources)
 
         # -------------------------------------------------------------
@@ -148,11 +150,14 @@ class AutoResearcherOrchestrator:
         report.markdown_content = self.synthesizer.render_markdown(report)
 
         # -------------------------------------------------------------
-        # Step 7: Publishing & PDF Compilation
+        # Step 7: Publishing & Document Compilation (PDF & DOCX)
         # -------------------------------------------------------------
-        update_progress("Exporting", "running", "Compiling publication-ready PDF Executive Briefing...", 94)
+        update_progress("Exporting", "running", "Compiling publication-ready PDF & Word deliverables...", 94)
         pdf_path = self.pdf_exporter.export(report)
         report.pdf_path = pdf_path
+
+        docx_path = self.docx_exporter.export(report)
+        report.docx_path = docx_path
 
         # Save markdown and JSON artifacts
         OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
@@ -161,5 +166,14 @@ class AutoResearcherOrchestrator:
         with open(md_file, "w", encoding="utf-8") as f:
             f.write(report.markdown_content)
 
-        update_progress("Complete", "completed", "Research Briefing and Visual Analytics generated successfully!", 100)
+        update_progress("Complete", "completed", "Research Briefing, Visual Analytics, and Exports ready!", 100)
         return report
+
+    def answer_followup(
+        self,
+        question: str,
+        report: ResearchReport,
+        chat_history: Optional[List[Dict[str, str]]] = None
+    ) -> str:
+        """Answer follow-up questions grounded in the research report."""
+        return self.synthesizer.answer_followup(question, report, chat_history)

@@ -36,6 +36,12 @@ class ReportSection(BaseModel):
     content: str
     subsections: Optional[List[Dict[str, str]]] = None
 
+class KPIMetric(BaseModel):
+    label: str
+    value: str
+    delta: Optional[str] = None
+    icon: Optional[str] = "📊"
+
 class ResearchReport(BaseModel):
     topic: str
     title: str
@@ -45,8 +51,12 @@ class ResearchReport(BaseModel):
     comparative_table: Optional[Dict[str, Any]] = None  # {"headers": [...], "rows": [[...], ...]}
     charts: List[ChartData] = Field(default_factory=list)
     sources: List[SourceDocument] = Field(default_factory=list)
+    kpi_metrics: List[KPIMetric] = Field(default_factory=list)
+    executive_thread: str = ""
+    audio_briefing_script: str = ""
     markdown_content: str = ""
     pdf_path: Optional[str] = None
+    docx_path: Optional[str] = None
     generated_at: str = Field(default_factory=lambda: datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
 
 class AgentProgressUpdate(BaseModel):
