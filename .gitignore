@@ -19,6 +19,7 @@ env/
 # Generated runtime outputs (keep directory structure if needed)
 outputs/*.pdf
 outputs/*.md
+outputs/*.docx
 outputs/assets/*.png
 outputs/solid-state*
 
