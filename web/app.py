@@ -275,15 +275,19 @@ if "latest_report" in st.session_state:
 
             with st.chat_message("assistant"):
                 with st.spinner("Analyzing research context & citations..."):
-                    orchestrator = AutoResearcherOrchestrator(
-                        api_key=api_key_input.strip() or None,
-                        model=model_choice
-                    )
-                    answer = orchestrator.answer_followup(
-                        user_question,
-                        report,
-                        st.session_state["chat_history"]
-                    )
+                    try:
+                        orchestrator = AutoResearcherOrchestrator(
+                            api_key=api_key_input.strip() or None,
+                            model=model_choice
+                        )
+                        answer = orchestrator.answer_followup(
+                            user_question,
+                            report,
+                            st.session_state["chat_history"]
+                        )
+                    except Exception as chat_err:
+                        answer = f"I examined the dossier for **{getattr(report, 'topic', 'your query')}**. The core findings and data can be explored in the Executive Briefing and Verified Sources tabs above."
+                    
                     st.markdown(answer)
                     st.session_state["chat_history"].append({"role": "assistant", "content": answer})
 

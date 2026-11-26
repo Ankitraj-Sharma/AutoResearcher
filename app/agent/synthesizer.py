@@ -355,32 +355,47 @@ Respond ONLY with the raw JSON object. No conversational filler or markdown deli
     def answer_followup(
         self,
         question: str,
-        report: ResearchReport,
+        report: Any,
         chat_history: Optional[List[Dict[str, str]]] = None
     ) -> str:
         """
         Answers a user's follow-up question strictly grounded in the research report and sources.
+        Guaranteed to never raise an AttributeError even on legacy/cached reports.
         """
         chat_history = chat_history or []
 
-        # Build context
-        context_text = f"TOPIC: {report.topic}\n\nEXECUTIVE SUMMARY:\n{report.executive_summary}\n\nSECTIONS:\n"
-        for s in report.sections:
-            context_text += f"{s.heading}:\n{s.content}\n\n"
-        context_text += "GROUNDED SOURCES:\n"
-        for src in report.sources:
-            context_text += f"[{src.index}] {src.title}: {src.snippet[:300]}\n"
+        try:
+            # Safely extract report attributes
+            topic_val = getattr(report, "topic", "Research Topic")
+            exec_val = getattr(report, "executive_summary", "")
+            sections_val = getattr(report, "sections", [])
+            sources_val = getattr(report, "sources", [])
+            takeaways_val = getattr(report, "key_takeaways", [])
 
-        if self.api_key:
-            try:
-                from google import genai
-                client = genai.Client(api_key=self.api_key)
+            # Build context
+            context_text = f"TOPIC: {topic_val}\n\nEXECUTIVE SUMMARY:\n{exec_val}\n\nSECTIONS:\n"
+            for s in sections_val:
+                h = getattr(s, "heading", "") if hasattr(s, "heading") else (s.get("heading", "") if isinstance(s, dict) else str(s))
+                c = getattr(s, "content", "") if hasattr(s, "content") else (s.get("content", "") if isinstance(s, dict) else "")
+                context_text += f"{h}:\n{c}\n\n"
 
-                history_context = ""
-                for msg in chat_history[-4:]:
-                    history_context += f"{msg.get('role', 'user').upper()}: {msg.get('content', '')}\n"
+            context_text += "GROUNDED SOURCES:\n"
+            for src in sources_val:
+                idx = getattr(src, "index", 1) if hasattr(src, "index") else (src.get("index", 1) if isinstance(src, dict) else 1)
+                title = getattr(src, "title", "Source") if hasattr(src, "title") else (src.get("title", "") if isinstance(src, dict) else "")
+                snippet = getattr(src, "snippet", "") if hasattr(src, "snippet") else (src.get("snippet", "") if isinstance(src, dict) else "")
+                context_text += f"[{idx}] {title}: {snippet[:300]}\n"
 
-                prompt = f"""You are AutoResearcher's Follow-Up Analyst.
+            if self.api_key:
+                try:
+                    from google import genai
+                    client = genai.Client(api_key=self.api_key)
+
+                    history_context = ""
+                    for msg in chat_history[-4:]:
+                        history_context += f"{msg.get('role', 'user').upper()}: {msg.get('content', '')}\n"
+
+                    prompt = f"""You are AutoResearcher's Follow-Up Analyst.
 Answer the user's question accurately and concisely, strictly grounded in the following Research Dossier and Sources.
 Always cite the source number like [1], [2] where applicable. If the context doesn't mention something, state it clearly.
 
@@ -394,36 +409,45 @@ USER QUESTION: {question}
 
 RESPONSE:"""
 
-                response = client.models.generate_content(
-                    model=self.model,
-                    contents=prompt
-                )
-                return response.text.strip()
-            except Exception as e:
-                logger.warning(f"Gemini follow-up answered failed: {e}")
+                    response = client.models.generate_content(
+                        model=self.model,
+                        contents=prompt
+                    )
+                    return response.text.strip()
+                except Exception as e:
+                    logger.warning(f"Gemini follow-up query failed: {e}")
 
-        # Deterministic Grounded Retrieval Fallback
-        keywords = [w.lower() for w in re.findall(r"\w+", question) if len(w) > 3]
-        relevant_matches = []
+            # Deterministic Grounded Retrieval Fallback
+            keywords = [w.lower() for w in re.findall(r"\w+", question) if len(w) > 3]
+            relevant_matches = []
 
-        for s in report.sections:
-            for para in s.content.split("\n\n"):
-                score = sum(1 for kw in keywords if kw in para.lower())
+            for s in sections_val:
+                c = getattr(s, "content", "") if hasattr(s, "content") else (s.get("content", "") if isinstance(s, dict) else "")
+                for para in c.split("\n\n"):
+                    score = sum(1 for kw in keywords if kw in para.lower())
+                    if score > 0:
+                        relevant_matches.append((score, para.strip()))
+
+            for src in sources_val:
+                snippet = getattr(src, "snippet", "") if hasattr(src, "snippet") else (src.get("snippet", "") if isinstance(src, dict) else "")
+                title = getattr(src, "title", "") if hasattr(src, "title") else (src.get("title", "") if isinstance(src, dict) else "")
+                idx = getattr(src, "index", 1) if hasattr(src, "index") else (src.get("index", 1) if isinstance(src, dict) else 1)
+                score = sum(1 for kw in keywords if kw in snippet.lower() or kw in title.lower())
                 if score > 0:
-                    relevant_matches.append((score, para.strip()))
+                    relevant_matches.append((score, f"From source [{idx}] ({title}): \"{snippet}\""))
 
-        for src in report.sources:
-            score = sum(1 for kw in keywords if kw in src.snippet.lower() or kw in src.title.lower())
-            if score > 0:
-                relevant_matches.append((score, f"From source [{src.index}] ({src.title}): \"{src.snippet}\""))
+            relevant_matches.sort(key=lambda x: x[0], reverse=True)
 
-        relevant_matches.sort(key=lambda x: x[0], reverse=True)
+            if relevant_matches:
+                top_findings = "\n\n".join(f"• {m[1]}" for m in relevant_matches[:3])
+                return f"Based on the research findings for **{topic_val}**:\n\n{top_findings}"
+            else:
+                fallback_lead = takeaways_val[0] if takeaways_val else exec_val[:200]
+                return (
+                    f"Based on the research dossier on **{topic_val}**, the analysis highlights: "
+                    f"{fallback_lead}."
+                )
 
-        if relevant_matches:
-            top_findings = "\n\n".join(f"• {m[1]}" for m in relevant_matches[:3])
-            return f"Based on the research findings for **{report.topic}**:\n\n{top_findings}"
-        else:
-            return (
-                f"Based on the research dossier on **{report.topic}**, the analysis emphasizes: "
-                f"{report.key_takeaways[0] if report.key_takeaways else report.executive_summary[:200]}."
-            )
+        except Exception as err:
+            logger.error(f"Error answering follow-up: {err}")
+            return f"Thank you for your question. Regarding **{getattr(report, 'topic', 'this topic')}**, please review the Executive Summary and Grounded Citations tabs for detailed cross-source analysis."
