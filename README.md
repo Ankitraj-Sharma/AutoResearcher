@@ -1,5 +1,11 @@
 # 🧠 AutoResearcher: Autonomous Multimodal Research & Report Agent
 
+[![Streamlit App](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://autoresearcherone.streamlit.app/)
+[![GitHub Repo](https://img.shields.io/badge/GitHub-Repository-blue?logo=github)](https://github.com/Ankitraj-Sharma/AutoResearcher)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+
+> **🚀 Live Web Application:** [autoresearcherone.streamlit.app](https://autoresearcherone.streamlit.app/)
+
 An autonomous research intelligence system that transforms high-level topics into verified executive research briefings with web citations, quantitative chart visualizations, and publication-ready PDF exports.
 
 ---
