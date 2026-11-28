@@ -86,7 +86,7 @@ with st.sidebar:
 
     model_choice = st.selectbox(
         "LLM Model",
-        options=["gemini-3.8-flash", "gemini-3.8-pro", "gemini-2.0-flash"],
+        options=["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3.5-flash", "gemini-3.8-flash"],
         index=0
     )
 
